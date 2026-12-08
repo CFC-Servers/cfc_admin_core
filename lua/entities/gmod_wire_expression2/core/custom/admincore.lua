@@ -20,25 +20,10 @@ function AdminCore.CreateEntity(class,pos,ang,ply)
 	return ent
 end
 
-concommand.Add("allow_e2_explosion",function ()
-	if (allowexplosion != true) then
-		allowexplosion = true
-		print( "expression2 explosion allowed" )
-	else
-		allowexplosion = false
-		print( "expression2 explosion not allowed" )
-	end
-end)
-
-concommand.Add("allow_e2_vehicleWeapon",function ()
-	if (allowvehicleweapon != true) then
-		allowvehicleweapon = true
-		print( "expression2 vehicleWeapon allowed" )
-	else
-		allowvehicleweapon = false
-		print( "expression2 vehicleWeapon not allowed" )
-	end
-end)
+local function sanitizeMagnitude( mag )
+	if mag ~= mag then return 0 end -- NaN
+	return math.Clamp( mag, 0, 2 ^ 31 - 1 )
+end
 
 local function check( v )
 	return 	-math.huge < v[1] and v[1] < math.huge and
@@ -47,30 +32,33 @@ local function check( v )
 end
 
 e2function void explosion(vector pos,number mag)
-	if not self.player:IsAdmin() and allowexplosion != true then return end
+	if not self.player:IsAdmin() then return end
+	if not check( pos ) then return end
 	local explode=ents.Create("env_explosion")
 	explode:SetPos(Vector(pos[1],pos[2],pos[3]))
 	explode:SetOwner(self.player)
 	explode:Spawn()
-	explode:SetKeyValue("iMagnitude",mag)
+	explode:SetKeyValue("iMagnitude",sanitizeMagnitude( mag ))
 	explode:Fire("Explode",0,0)
 end
 
 e2function void explosion(vector pos, number mag, entity attacker)
-	if not self.player:IsAdmin() and not allowexplosion then return end
+	if not self.player:IsAdmin() then return end
+	if not check( pos ) then return end
+	if not IsValid( attacker ) then attacker = self.player end
 
 	local explode = ents.Create( "env_explosion" )
 	explode:SetPos( Vector( pos[1], pos[2], pos[3] ) )
 	explode:SetOwner( attacker )
 	explode:Spawn()
-	explode:SetKeyValue( "iMagnitude", mag )
+	explode:SetKeyValue( "iMagnitude", sanitizeMagnitude( mag ) )
 	explode:Fire( "Explode", 0, 0 )
 end
 
 
 e2function void entity:vehicleWeapon(number enabled)
 	if not IsValid(this) or not this:IsVehicle() then return end
-	if not self.player:IsAdmin() and allowvehicleweapon != true then return end
+	if not self.player:IsAdmin() then return end
 	if enabled > 0 then
 		this:SetKeyValue( "EnableGun", "1" )
 		this:Activate()
